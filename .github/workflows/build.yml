@@ -1,0 +1,86 @@
+name: Build OBS Plugin
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['*']
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    name: Build Windows x64
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          cmake --version
+          $PSVersionTable.PSVersion.ToString()
+
+      - name: Configure
+        run: cmake --preset windows-x64
+
+      - name: Build
+        run: cmake --build --preset windows-x64 --config RelWithDebInfo --parallel
+
+      - name: Stage release files
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stage = Join-Path $env:GITHUB_WORKSPACE 'artifacts'
+          New-Item -ItemType Directory -Force -Path "$stage\obs-plugins\64bit" | Out-Null
+          New-Item -ItemType Directory -Force -Path "$stage\data\obs-plugins\obs-region-capture" | Out-Null
+          $dll = Join-Path $env:GITHUB_WORKSPACE 'build_x64\RelWithDebInfo\obs-region-capture.dll'
+          if (-not (Test-Path $dll)) {
+            $dll = Join-Path $env:GITHUB_WORKSPACE 'build_x64\obs-region-capture.dll'
+          }
+          if (-not (Test-Path $dll)) { throw "DLL not found: $dll" }
+          Copy-Item $dll "$stage\obs-plugins\64bit\"
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'data\locale\*') `
+                    "$stage\data\obs-plugins\obs-region-capture\" -Recurse -Force
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'README.md') $stage
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'COPYING') $stage
+          Write-Host "Staged files:"
+          Get-ChildItem $stage -Recurse -File | ForEach-Object { $_.FullName }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: obs-region-capture-windows-x64-${{ github.sha }}
+          path: artifacts/
+          retention-days: 90
+
+      - name: Package zip
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Compress-Archive -Path (Join-Path $env:GITHUB_WORKSPACE 'artifacts\*') `
+            -DestinationPath (Join-Path $env:GITHUB_WORKSPACE 'obs-region-capture-windows-x64.zip') -Force
+
+      - name: Upload zip artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: obs-region-capture-windows-x64-zip
+          path: obs-region-capture-windows-x64.zip
+          retention-days: 90
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: obs-region-capture-windows-x64.zip
+          generate_release_notes: true
+          draft: false

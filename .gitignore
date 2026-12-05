@@ -1,0 +1,48 @@
+# Build directories
+build/
+build_x64/
+build_x86_64/
+build_macos/
+out/
+release/
+artifacts/
+
+# Dependencies fetched by CMake buildspec
+_deps/
+.deps/
+cmake/.CMakeBuildNumber
+
+# Local CI artifacts
+*.log
+
+# CMake / IDE
+CMakeLists.txt.user
+CMakeCache.txt
+CMakeFiles/
+cmake-install-debug/
+.cmake/
+.vs/
+.vscode/
+.idea/
+*.user
+
+# Compiled artifacts
+*.dll
+*.lib
+*.exp
+*.pdb
+*.obj
+*.zip
+
+# Installer build products (payload/ is staged from the build output)
+installer/payload/
+installer/dist/
+installer/build/
+installer/*.spec
+installer/pyinstaller.log
+installer/assets/icon.ico
+*.exe
+
+# OS junk
+Thumbs.db
+.DS_Store
